@@ -15,12 +15,12 @@ internal static class Descriptors
 
     public static readonly DiagnosticDescriptor OutsideTemplates = new(
         id: "TMPLR003",
-        title: "Template outside the Templates folder",
-        messageFormat: "Template '{0}' is outside the Templates folder '{1}', so it has no name",
+        title: "Template outside a Templates folder",
+        messageFormat: "Template '{0}' is in no Templates folder of the project '{1}', so it has no name",
         category: "Templar",
         defaultSeverity: DiagnosticSeverity.Error,
         isEnabledByDefault: true,
-        description: "Templates live under <ProjectDir>/Templates/: a template's name is its path after Templates/ without .tpl. A .tpl outside Templates/ has no name.");
+        description: "A template lives in a folder named Templates inside the project: its name is its path from the project folder without the first Templates folder and without .tpl. A .tpl in no such folder has no name.");
 
     public static readonly DiagnosticDescriptor NoTemplate = new(
         id: "TMPLR004",
@@ -29,7 +29,7 @@ internal static class Descriptors
         category: "Templar",
         defaultSeverity: DiagnosticSeverity.Error,
         isEnabledByDefault: true,
-        description: "A [Template] attribute or a ResolveTemplate call names a template, and that name is searched only among the .tpl files under this project's Templates/ folder.");
+        description: "A [Template] attribute or a ResolveTemplate call names a template, and that name is searched only among the .tpl files in this project's Templates folders.");
 
     public static readonly DiagnosticDescriptor NotConstant = new(
         id: "TMPLR005",
@@ -67,6 +67,15 @@ internal static class Descriptors
         isEnabledByDefault: true,
         description: "A value renders as text (string, primitive, enum), as a list (Sequence<T>, IEnumerable<T>), or by [Template] through its declared type's hierarchy: the declared type if concrete and, when it is declared in this project or in a referenced assembly that carries template text, its concrete subtypes of this project and, for the latter, of that assembly, each render by the most-derived [Template] in its own chain, and each must have one. A [Template] declared in a referenced assembly renders by the text that assembly carries for its template.");
 
+    public static readonly DiagnosticDescriptor SharedName = new(
+        id: "TMPLR009",
+        title: "Two templates with one name",
+        messageFormat: "Template '{0}' has the name '{1}', which '{2}' already has",
+        category: "Templar",
+        defaultSeverity: DiagnosticSeverity.Error,
+        isEnabledByDefault: true,
+        description: "A template's name leaves out its Templates folder, so files in two Templates folders can have one name. The first file in ordinal path order keeps the name; a later file with that name is not declared.");
+
     public static DiagnosticDescriptor ById(string id)
     {
         return id switch
@@ -78,6 +87,7 @@ internal static class Descriptors
             "TMPLR006" => NoProperty,
             "TMPLR007" => AmbiguousProperty,
             "TMPLR008" => CannotRender,
+            "TMPLR009" => SharedName,
             _ => throw new System.ArgumentOutOfRangeException(nameof(id), id, "Unknown Templar diagnostic id"),
         };
     }

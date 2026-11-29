@@ -5,7 +5,7 @@ using Xunit;
 
 namespace Templar.Generators.Tests;
 
-// A template's name is its path under <ProjectDir>/Templates/ without .tpl. Its compiled renderers live in
+// A template's name is its path from the project folder without the first Templates folder and without .tpl. Its compiled renderers live in
 // <RootNamespace>.Templates.<folders>.<Leaf>Template; the types it renders live wherever their code lives.
 public class TemplateNameTests
 {
@@ -20,6 +20,54 @@ public class TemplateNameTests
         var source = run.Sources["Widgets.Forms.Button.g.cs"];
         Assert.Contains("namespace App.Templates.Widgets.Forms;", source);
         Assert.Contains("internal static class ButtonTemplate", source);
+    }
+
+    [Fact]
+    public void Template_in_a_Templates_folder_beside_its_code_is_named_without_that_folder()
+    {
+        var run = GeneratorHarness.Generate(new[] { "namespace App; [Templar.Rendering.Template(\"Orders/Requisite\")] public sealed record Requisite(string Name);" },
+                                            new[] { ("/proj/Orders/Templates/Requisite.tpl", "requisite {{ name }}") });
+
+        Assert.Empty(run.Diagnostics);
+        Assert.Equal(new[] { "Orders.Requisite.g.cs", "Templar.Templates.g.cs" }, run.Sources.Keys.OrderBy(k => k, StringComparer.Ordinal).ToArray());
+        var source = run.Sources["Orders.Requisite.g.cs"];
+        Assert.Contains("namespace App.Templates.Orders;", source);
+        Assert.Contains("internal static class RequisiteTemplate", source);
+        Assert.Contains("TemplateTextAttribute(\"Orders/Requisite\"", run.Sources["Templar.Templates.g.cs"]);
+    }
+
+    [Fact]
+    public void Folders_under_a_Templates_folder_beside_its_code_stay_in_the_name()
+    {
+        var run = GeneratorHarness.Generate(new[] { "namespace App; [Templar.Rendering.Template(\"Orders/Lines/Stocked\")] public sealed record Stocked(string Sku);" },
+                                            new[] { ("/proj/Orders/Templates/Lines/Stocked.tpl", "stocked {{ sku }}") });
+
+        Assert.Empty(run.Diagnostics);
+        var source = run.Sources["Orders.Lines.Stocked.g.cs"];
+        Assert.Contains("namespace App.Templates.Orders.Lines;", source);
+        Assert.Contains("internal static class StockedTemplate", source);
+    }
+
+    [Fact]
+    public void Only_the_first_Templates_folder_on_the_path_is_left_out_of_the_name()
+    {
+        var run = GeneratorHarness.Generate(new[] { "namespace App; [Templar.Rendering.Template(\"Orders/Templates/Card\")] public sealed record Card;" },
+                                            new[] { ("/proj/Templates/Orders/Templates/Card.tpl", "card") });
+
+        Assert.Empty(run.Diagnostics);
+        Assert.Contains("namespace App.Templates.Orders.Templates;", run.Sources["Orders.Templates.Card.g.cs"]);
+    }
+
+    [Theory]
+    [InlineData("/proj/templates/Card.tpl", "Card")]
+    [InlineData("/proj/Orders/templates/Card.tpl", "Orders/Card")]
+    public void Templates_folder_is_matched_whatever_its_case(string path, string name)
+    {
+        var run = GeneratorHarness.Generate(new[] { "namespace App; [Templar.Rendering.Template(\"" + name + "\")] public sealed record Card;" },
+                                            new[] { (path, "card") });
+
+        Assert.Empty(run.Diagnostics);
+        Assert.Contains(name.Replace('/', '.') + ".g.cs", run.Sources.Keys);
     }
 
     [Fact]
@@ -82,6 +130,22 @@ public class TemplateNameTests
                                             projectDir: "/work/proj/");
 
         Assert.Equal("TMPLR003", Assert.Single(run.Diagnostics).Id);
+        Assert.Empty(run.Sources);
+    }
+
+    [Theory]
+    [InlineData("/work/proj/")]
+    [InlineData("/work/proj")]
+    public void Templates_folder_of_a_sibling_directory_sharing_a_name_prefix_is_outside_the_project(string projectDir)
+    {
+        var run = GeneratorHarness.Generate(new[] { "namespace App;" },
+                                            new[] { ("/work/proj-extra/Templates/Card.tpl", "card") },
+                                            projectDir: projectDir);
+
+        var diagnostic = Assert.Single(run.Diagnostics);
+        Assert.Equal("TMPLR003", diagnostic.Id);
+        Assert.Equal("Template '/work/proj-extra/Templates/Card.tpl' is in no Templates folder of the project '/work/proj/', so it has no name",
+                     diagnostic.GetMessage());
         Assert.Empty(run.Sources);
     }
 

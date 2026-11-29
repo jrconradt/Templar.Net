@@ -52,7 +52,7 @@ List your templates for the generator — one line in the `.csproj`:
 </ItemGroup>
 ```
 
-A template is any text under `Templates/`; its name is its path there without `.tpl`. Each `{{ spot }}` names a property:
+A template is any text in a `Templates` folder of the project; its name is its path in the project without that folder and without `.tpl`. Each `{{ spot }}` names a property:
 
 `Templates/Orders/Requisite.tpl`:
 
