@@ -149,6 +149,7 @@ internal sealed class TemplateResolver
 
     private void Declare(ImmutableArray<TemplateFile> files, string projectDir)
     {
+        var owners = new Dictionary<string, string>(StringComparer.Ordinal);
         foreach (var file in files.OrderBy(f => f.Path, StringComparer.Ordinal))
         {
             _ct.ThrowIfCancellationRequested();
@@ -156,9 +157,17 @@ internal sealed class TemplateResolver
             var name = TemplateLocation.NameOf(file.Path, projectDir);
             if (name is null)
             {
-                Report("TMPLR003", Site.Line(file.Path, 1), file.Path, TemplateLocation.Root(projectDir));
+                Report("TMPLR003", Site.Line(file.Path, 1), file.Path, TemplateLocation.Project(projectDir));
                 continue;
             }
+
+            if (owners.TryGetValue(name, out var owner))
+            {
+                Report("TMPLR009", Site.Line(file.Path, 1), file.Path, name, owner);
+                continue;
+            }
+
+            owners.Add(name, file.Path);
 
             var error = TemplateCompiler.Validate(file.Text);
             if (error is not null)

@@ -29,7 +29,7 @@ the syntax sits underneath:
 | `Sequence<T>` and lists                          | [composition.md](composition.md#lists)          |
 | The iterative engine                             | [composition.md](composition.md#the-engine)     |
 | Template names                                   | [integration.md](integration.md#template-names) |
-| Pairs, generated code, diagnostics `TMPLR002`–`TMPLR008` | [integration.md](integration.md#pairs)  |
+| Pairs, generated code, diagnostics `TMPLR002`–`TMPLR009` | [integration.md](integration.md#pairs)  |
 | `Compositor.ResolveTemplate` at run time, `RenderOptions` | [integration.md](integration.md#run-time) |
 | Templar inside a source generator                | [integration.md](integration.md#inside-a-source-generator) |
 

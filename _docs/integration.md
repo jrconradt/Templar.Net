@@ -7,15 +7,21 @@ using Templar inside a source generator. For the model itself see
 
 ## Template names
 
-Templates live under `<ProjectDir>/Templates/`, listed as `AdditionalFiles`. A
-template's name is its path after `Templates/`, without `.tpl`, with `/` between
-folders:
+Templates live in a folder named `Templates` inside the project, listed as
+`AdditionalFiles`. A template's name is its path from the project folder, without the
+first `Templates` folder on that path and without `.tpl`, with `/` between folders:
 
 | File | Name |
 |------|------|
 | `Templates/Card.tpl` | `Card` |
 | `Templates/Orders/Requisite.tpl` | `Orders/Requisite` |
 | `Templates/Injection/Constructor.tpl` | `Injection/Constructor` |
+| `Orders/Templates/Requisite.tpl` | `Orders/Requisite` |
+| `Orders/Templates/Lines/Stocked.tpl` | `Orders/Lines/Stocked` |
+
+A `Templates` folder may sit beside the code it serves, as in the last two rows. Two
+files with one name, such as `Templates/Orders/Requisite.tpl` and
+`Orders/Templates/Requisite.tpl` in one project, are a compile-time error (`TMPLR009`).
 
 Names are compared exactly (case-sensitive). The name is what `[Template("…")]` and
 `Compositor.ResolveTemplate(obj, "…")` refer to, and it is searched only among the
@@ -23,7 +29,8 @@ templates of the project that declares the `[Template]` or makes the call: a
 `[Template]` on a type of a referenced assembly names a template of that assembly
 ([Pairs](#pairs)). A template's name says nothing about the types it
 renders: those live wherever their code lives, in any namespace. A `.tpl` listed as
-`AdditionalFiles` outside `Templates/` is a compile-time error (`TMPLR003`).
+`AdditionalFiles` in no `Templates` folder of the project is a compile-time error
+(`TMPLR003`).
 
 ## Wiring
 
@@ -38,6 +45,15 @@ and build targets that expose `RootNamespace` and `ProjectDir` to it and add
 ```xml
 <ItemGroup>
   <AdditionalFiles Include="Templates/**/*.tpl" />
+</ItemGroup>
+```
+
+That line lists the project's root `Templates` folder. With `Templates` folders beside
+the code, list every one of them and leave out the build output:
+
+```xml
+<ItemGroup>
+  <AdditionalFiles Include="**/Templates/**/*.tpl" Exclude="$(DefaultItemExcludes)" />
 </ItemGroup>
 ```
 
@@ -101,7 +117,8 @@ any other pair. Its spots reach further pairs the same way, in that assembly or 
 assembly its types come from. A type whose `[Template]` is declared in an assembly that
 carries no text for its template cannot render here (`TMPLR008`).
 
-A template no pair reaches is still parsed and checked (`TMPLR002`, `TMPLR003`) but is
+A template no pair reaches is still parsed and checked (`TMPLR002`, `TMPLR003`,
+`TMPLR009`) but is
 not compiled in.
 
 ## What it generates
@@ -250,12 +267,13 @@ Each diagnostic is an error in category `Templar`:
 | Id | Reported when | Located at |
 |----|---------------|------------|
 | `TMPLR002` | The template is malformed: an unclosed tag, a `\|` inside a tag, a tag that opens with `{{?`, `{{&` or `{{>`, or a spot that is not a property name. Nothing is compiled from it. | The template line |
-| `TMPLR003` | The template is outside `<ProjectDir>/Templates/`, so it has no name. | The template |
+| `TMPLR003` | The template is in no `Templates` folder of the project, so it has no name. | The template |
 | `TMPLR004` | A `[Template]` or a `ResolveTemplate` call names a template that is not declared under `Templates/`. | The attribute or the call's argument |
 | `TMPLR005` | The template name passed to `ResolveTemplate` is not a constant. | The call's argument |
 | `TMPLR006` | A spot names no accessible, readable instance property of the type being rendered. | The site that reached the pair; the message names the template line |
 | `TMPLR007` | A spot matches two properties differing only in case. | As `TMPLR006` |
 | `TMPLR008` | A type cannot render: a spot's property is not a string, primitive, enum, list or type with a `[Template]` in its hierarchy; a spot's type, or the type of `ResolveTemplate(obj)`, has a `[Template]` declared in an assembly that carries no text for its template; `ResolveTemplate(obj)` on a type with no `[Template]` in its hierarchy; a concrete type a value of the declared type can be has no `[Template]` in its chain ("its subtype 'X' has no [Template]"); or a type that generated code cannot name (a value type, an open generic, an anonymous or inaccessible type), including a generic type marked `[Template]`. | The spot's pair site, the call, or the attribute |
+| `TMPLR009` | Two templates have one name: files in two `Templates` folders whose paths give the same name. The first in ordinal path order keeps the name; each later one is not declared. | The later template |
 
 A spot that fails `TMPLR006`–`TMPLR008` is left out of the renderer, which is still
 emitted, so the build reports the template error alone.

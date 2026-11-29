@@ -60,14 +60,46 @@ public class DiagnosticTests
     }
 
     [Fact]
-    public void Template_outside_the_Templates_folder_reports_TMPLR003()
+    public void Template_in_no_Templates_folder_reports_TMPLR003()
     {
         var run = Generate("namespace App;", ("/proj/Orders/Card.tpl", "card"));
 
         var diagnostic = Single(run, "TMPLR003");
-        Assert.Equal("Template '/proj/Orders/Card.tpl' is outside the Templates folder '/proj/Templates/', so it has no name",
+        Assert.Equal("Template '/proj/Orders/Card.tpl' is in no Templates folder of the project '/proj/', so it has no name",
                      diagnostic.GetMessage());
         Assert.Equal("/proj/Orders/Card.tpl", diagnostic.Location.GetLineSpan().Path);
+        Assert.Empty(run.Sources);
+    }
+
+    [Fact]
+    public void Two_templates_with_one_name_report_TMPLR009_at_the_later_file_and_the_first_keeps_the_name()
+    {
+        var source = "namespace App; [Templar.Rendering.Template(\"Orders/Card\")] public sealed record Card(string Title);";
+
+        var run = Generate(source,
+                           ("/proj/Templates/Orders/Card.tpl", "later {{ title }}"),
+                           ("/proj/Orders/Templates/Card.tpl", "first {{ title }}"));
+
+        var diagnostic = Single(run, "TMPLR009");
+        Assert.Equal("Template '/proj/Templates/Orders/Card.tpl' has the name 'Orders/Card', which '/proj/Orders/Templates/Card.tpl' already has",
+                     diagnostic.GetMessage());
+        Assert.Equal("/proj/Templates/Orders/Card.tpl", diagnostic.Location.GetLineSpan().Path);
+        Assert.Equal((0, 0), Start(diagnostic));
+        var rendered = run.Sources["Orders.Card.g.cs"];
+        Assert.Contains("w.Literal(\"first \");", rendered);
+        Assert.DoesNotContain("later", rendered);
+    }
+
+    [Fact]
+    public void A_malformed_template_still_keeps_its_name_from_a_later_file()
+    {
+        var run = Generate("namespace App;",
+                           ("/proj/Orders/Templates/Card.tpl", "{{ a b }}"),
+                           ("/proj/Templates/Orders/Card.tpl", "card"));
+
+        Assert.Equal(new[] { "TMPLR002", "TMPLR009" }, run.Diagnostics.Select(d => d.Id).OrderBy(id => id, StringComparer.Ordinal).ToArray());
+        var shared = run.Diagnostics.Single(d => d.Id == "TMPLR009");
+        Assert.Equal("/proj/Templates/Orders/Card.tpl", shared.Location.GetLineSpan().Path);
         Assert.Empty(run.Sources);
     }
 

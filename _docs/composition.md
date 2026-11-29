@@ -29,7 +29,7 @@ emits and its diagnostics see [integration.md](integration.md).
 
 | You have | You write |
 |----------|-----------|
-| Something to render | A `.tpl` under `Templates/`; its name is its path there without `.tpl` |
+| Something to render | A `.tpl` in a `Templates` folder; its name is its path in the project without that folder and without `.tpl` |
 | Data to render it with | Nothing new: any type whose readable properties the template's spots name |
 | A root to render | `Compositor.ResolveTemplate(obj, "Template/Name")`, or `Compositor.ResolveTemplate(obj)` when `obj`'s type names its template |
 | A type that holds a part of the output | `[Template("Template/Name")]` on the type (a class or an interface) |
